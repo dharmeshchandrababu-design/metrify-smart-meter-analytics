@@ -66,13 +66,13 @@ All models and tests can be executed locally using DuckDB. No external database 
 
 The following data quality conditions are identified and surfaced:
 
---Estimated readings are flagged and excluded from billing
---Gaps in readings are detected using time differences between consecutive records
---Exact duplicates are identified when meter, timestamp, and consumption match
---Conflicting duplicates are identified when meter and timestamp match but values differ
---Missing consumption values are treated as data holes
---Negative consumption values are flagged
---Extreme spikes are detected using a meter-specific 99th-percentile-based threshold 
+- Estimated readings are flagged and excluded from billing
+- Gaps in readings are detected using time differences between consecutive records
+- Exact duplicates are identified when meter, timestamp, and consumption match
+- Conflicting duplicates are identified when meter and timestamp match but values differ
+- Missing consumption values are treated as data holes
+- Negative consumption values are flagged
+- Extreme spikes are detected using a meter-specific 99th-percentile-based threshold 
     - Logic:  A reading is flagged if consumption > (99th percentile consumption of that meter × 1.5) 
     - Reason: For typical households, high-consumption appliances like washing machines and dishwashers may only run for a few hours per week (e.g., ~2 hours out of 168 hours = ~1.2% of readings). Using the 99th percentile ensures we account for legitimate high-usage periods while still catching anomalous spikes that exceed 1.5× this threshold
 
@@ -83,36 +83,39 @@ Data quality issues are modeled explicitly and preserved for downstream analysis
 ### Billing Classification
 Billing classification is applied as follows:
 
---Peak hours: 06:00–09:00 && 17:00–20:00 (weekdays only)
---Off-peak hours: All other times in weekdays and entire weekends
+- Peak hours: 06:00–09:00 && 17:00–20:00 (weekdays only)
+- Off-peak hours: All other times in weekdays and entire weekends
+
 Note: Time boundaries are interpreted as inclusive of the start time and exclusive of the endtime (e.g. 09:00 is off-peak and 20:00 is off-peak) Assuming that reading timestamps represent the start of each 15-minute interval (e.g. a 09:00 reading covers 09:00–09:15 and is therefore off-peak).
 
 ### Billability criteria
 A smart meter reading is excluded from billing if it meets any of the following conditions:
-    - if reading is a estimated value (defined by business)
-    - if reading is missing consumption value (as we cannot assume any values) --assumed
-    - if reading is negative (which shows that there is some issue with reading so should be avoided)-- assumed
-    - if reading is a extreme spike (which shows that there is some anamoly with reading so should be avoided)-- assumed
-    - if the reading is out of expected date range (as in our case if the reading is between Nov 1 to Nov 7, it is accepted)-- assumed
-    - if reading is a duplicate which means same meter and timestamp either with same values or different values are ignored from billing. But in future in case of exact values, one row can be removed and billed -- assumed
+
+- if reading is a estimated value (defined by business)
+- if reading is missing consumption value (as we cannot assume any values) --assumed
+- if reading is negative (which shows that there is some issue with reading so should be avoided)-- assumed
+- if reading is a extreme spike (which shows that there is some anamoly with reading so should be avoided)-- assumed
+- if the reading is out of expected date range (as in our case if the reading is between Nov 1 to Nov 7, it is accepted)-- assumed
+- if reading is a duplicate which means same meter and timestamp either with same values or different values are ignored from billing. But in future in case of exact values, one row can be removed and billed -- assumed
 
 
 ## Reporting Models
 
 ### mart_daily_meter_consumption
 Daily per-meter summaries including:
-    - total number of intervals
-    - billable vs non-billable interval counts
-    - peak and off-peak consumption (total and billable)
-    - total billable consumption
+
+- total number of intervals
+- billable vs non-billable interval counts
+- peak and off-peak consumption (total and billable)
+- total billable consumption
 
 This model provides a transparent view of how billing quantities are derived.
 
 ### mart_meter_quality_summary
 Meter-level quality metrics including:
-    -counts of specific issue types
-    -total quality issue counts
-    -meter health score, defined as the proportion of readings without detected issues
+- counts of specific issue types
+- total quality issue counts
+- meter health score, defined as the proportion of readings without detected issues
 
 The health score provides an intuitive indicator of overall meter reliability.
 
@@ -144,27 +147,27 @@ Note: Beyond these questions, I'm interested in understanding the root causes of
 
 ### Trade-offs & Design Decisions
 
--- DuckDB was chosen for simplicity and reproducibility in a take-home context
--- Warning-level tests are preferred for known data quality issues so that it does not affect the pipeline
--- Conservative anomaly thresholds prioritize false positives over missed issues
--- Models favor transparency and auditability over aggressive data correction
--- Billing exclusion criteria: The following conditions for excluding readings from billing were assumed based on data quality best practices:
+- DuckDB was chosen for simplicity and reproducibility in a take-home context
+- Warning-level tests are preferred for known data quality issues so that it does not affect the pipeline
+- Conservative anomaly thresholds prioritize false positives over missed issues
+- Models favor transparency and auditability over aggressive data correction
+- Billing exclusion criteria: The following conditions for excluding readings from billing were assumed based on data quality best practices:
     - Missing consumption values: Excluded because no value can be reasonably assumed
     - Negative consumption: Excluded as it indicates a potential sensor or data collection issue
     - Extreme spikes: Excluded as they suggest anomalous readings (see Data Quality Rules for detection methodology)
     - Out of expected date range: Only readings between November 1–7, 2024 are included in the analysis
     - Duplicate readings: Same meter and timestamp combinations (whether with identical or conflicting values) are excluded from billing. Future enhancement: For exact duplicates, one instance could be retained for billing after proper deduplication
--- Extreme spikes are detected using a meter-specific 99th-percentile-based threshold 
+- Extreme spikes are detected using a meter-specific 99th-percentile-based threshold 
     - Logic:  A reading is flagged if consumption > (99th percentile consumption of that meter × 1.5) 
     - Reason: For typical households, high-consumption appliances like washing machines and dishwashers may only run for a few hours per week (e.g., ~2 hours out of 168 hours = ~1.2% of readings). Using the 99th percentile ensures we account for legitimate high-usage periods while still catching anomalous spikes that exceed 1.5× this threshold
 
 ## Brief Analysis
 
 ### Meters with data quality issues
-Meters exhibiting the highest number and variety of data quality issues are identified using the "mart_meter_quality_summary" model. This model aggregates meter-level quality indicators and exposes a meter health score alongside counts of specific issue types (e.g. gaps, duplicates, missing values, and spikes), enabling quick identification of meters requiring operational review.
+Meters exhibiting the highest number and variety of data quality issues are identified using the **mart_meter_quality_summary** model. This model aggregates meter-level quality indicators and exposes a meter health score alongside counts of specific issue types (e.g. gaps, duplicates, missing values, and spikes), enabling quick identification of meters requiring operational review.
 
 ### Anomaly detection approach
-A simple, meter-specific anomaly detection approach is implemented in the "int_smart_meter_readings_quality" model. Extreme consumption spikes are flagged using a dynamic threshold derived from each meter’s historical consumption distribution, ensuring that anomalies are detected relative to typical household behavior rather than relying on a global fixed threshold (Logic explained in previous sections)
+A simple, meter-specific anomaly detection approach is implemented in the **int_smart_meter_readings_quality** model. Extreme consumption spikes are flagged using a dynamic threshold derived from each meter’s historical consumption distribution, ensuring that anomalies are detected relative to typical household behavior rather than relying on a global fixed threshold (Logic explained in previous sections)
 
 ## Bonus
 
@@ -201,11 +204,11 @@ A **meter health score** is introduced to summarize overall data reliability as 
 
 The testing approach is designed to validate data quality and business logic at multiple levels:
 
-**Schema tests**: Enforce structural contracts such as primary keys, uniqueness constraints, and required fields to ensure data integrity
-**Warning-level tests**: Surface expected data quality issues (e.g., data gaps, missing readings) without causing pipeline failures, allowing the pipeline to continue while flagging issues for investigation
-**Custom generic tests**: Enforce cross-column business rules and invariants, including:
-        --Comparison tests: Verify that one column is greater than or less than another (e.g., total readings ≥ billable intervals)
-        --Sum validation tests: Ensure that the sum of two columns equals a third column (e.g., total consumption = peak consumption + off-peak consumption)
+- **Schema tests**: Enforce structural contracts such as primary keys, uniqueness constraints, and required fields to ensure data integrity
+- **Warning-level tests**: Surface expected data quality issues (e.g., data gaps, missing readings) without causing pipeline failures, allowing the pipeline to continue while flagging issues for investigation
+- **Custom generic tests**: Enforce cross-column business rules and invariants, including:
+    - Comparison tests: Verify that one column is greater than or less than another (e.g., total readings ≥ billable intervals)
+    - Sum validation tests: Ensure that the sum of two columns equals a third column (e.g., total consumption = peak consumption + off-peak consumption)
 
 **Philosophy**: Tests are designed to validate business logic and data integrity rather than mask known imperfections in the source data. This approach ensures transparency and helps identify systemic issues early.
 
