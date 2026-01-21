@@ -1,0 +1,11 @@
+version: 1
+tests:
+  - name: equal_or_greater_than
+    description: >
+      Check if column_name is greater than or equal to column_name_2
+  - name: column_equals_sum
+    description: >
+      Check if total column equals the sum of column_name_2 and column_name_3
+  - name: less_than_or_equal_to
+    description: >
+      Check if column_name is less than or equal to column_name_2

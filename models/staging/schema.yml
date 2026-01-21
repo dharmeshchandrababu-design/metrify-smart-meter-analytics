@@ -1,0 +1,71 @@
+version: 1
+
+models:
+  - name: stg_smart_meter_readings
+    description: "Staging model for smart meter readings"
+    columns:
+      - name: reading_id
+        description: "Unique identifier for each reading"
+        data_tests:
+          - not_null
+          - unique
+      - name: meter_id
+        description: "Identifier for the smart meter"
+        data_tests:
+          - not_null
+      - name: reading_timestamp
+        description: "Timestamp of the smart meter reading"
+        data_tests:
+          - not_null
+      - name: reading_date
+        description: "Date of the smart meter reading"
+        data_tests:
+          - not_null
+      - name: consumption_kwh
+        description: "Energy consumption in kilowatt-hours"
+        data_tests:
+          - not_null:
+              severity: warn
+          - dbt_utils.accepted_range:
+              min_value: -100
+              max_value: 100
+              severity: warn
+      - name: reading_type
+        description: "Type of reading (e.g., actual, estimated)"
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['actual', 'estimated']
+      - name: region
+        description: "Geographical region of the smart meter"
+        data_tests:
+          - not_null
+      - name: voltage
+        description: "Voltage reading from the smart meter"
+        data_tests:
+          - not_null:
+              severity: warn
+      - name: is_estimated
+        description: "Flag indicating if the reading is estimated"
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: is_negative_consumption
+        description: "Flag indicating if the consumption is negative"
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: is_out_of_expected_date_range
+        description: "Flag indicating if the reading date is out of expected range"
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: is_missing_consumption
+        description: "Flag indicating if the consumption value is missing"  
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]

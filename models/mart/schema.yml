@@ -1,0 +1,262 @@
+version: 1
+
+models:
+  
+  - name: fct_smart_meter_billing
+    description: "Incorporates billing logic on top of daily meter consumption"
+    columns:
+      - name: reading_id
+        description: "Unique identifier for each reading"
+        data_tests:
+          - not_null
+          - unique
+      - name: meter_id
+        description: "Identifier for the smart meter"
+        data_tests:
+          - not_null
+      - name: reading_timestamp
+        description: "Timestamp of the smart meter reading"
+        data_tests:
+          - not_null
+      - name: reading_date
+        description: "Date of the smart meter reading"
+        data_tests:
+          - not_null
+      - name: region
+        description: "Geographical region of the smart meter"
+        data_tests:
+          - not_null
+      - name: tariff_period
+        description: "Tariff period applicable for the reading (e.g., peak, off-peak)"
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['peak', 'off_peak']
+      - name: is_weekday
+        description: "Flag indicating if the reading date is a weekday"
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: consumption_kwh
+        description: "Energy consumption in kilowatt-hours"
+        data_tests:
+          - not_null:
+              severity: warn
+          - dbt_utils.accepted_range:
+              min_value: -100
+              max_value: 100
+              severity: warn
+      - name: voltage
+        description: "Voltage reading from the smart meter"
+        data_tests:
+          - not_null:
+              severity: warn
+      - name: is_billable
+        description: "Flag indicating if the reading is billable based on quality checks"
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: billable_consumption_kwh
+        description: "Billable energy consumption in kilowatt-hours after quality checks" 
+      - name: is_estimated
+        description: "Flag indicating if the reading is estimated"
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: is_negative_consumption
+        description: "Flag indicating if the consumption is negative"
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: is_out_of_expected_date_range
+        description: "Flag indicating if the reading date is out of expected range"
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: is_missing_consumption
+        description: "Flag indicating if the consumption value is missing"  
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: is_exact_duplicate
+        description: "Flag indicating if the reading is an exact duplicate meaning same meter id and timestamp with same consumption"
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: is_conflicting_duplicate
+        description: "Flag indicating if the reading is a conflicting duplicate meaning same meter id and timestamp with different consumption"
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: gap_minutes
+        description: "Gap in minutes from the previous reading for the same meter"
+        data_tests: # not null check not used as first reading will have null gap
+          - dbt_utils.accepted_range:
+              min_value: 15
+              max_value: 60
+              severity: warn
+      - name: has_gap_gt_60min
+        description: "Flag indicating if there is a gap greater than 60 minutes"
+        data_tests:
+          - accepted_values:
+              values: [true, false]
+      - name: is_extreme_spike
+        description: "Flag indicating if the consumption is an extreme spike. Logic - if consumption > p99_consumption_kwh * 1.5"
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: quality_issue_count
+        description: "Count of quality issues identified for the reading to identify the severity of issues"
+        
+  - name: mart_daily_meter_consumption
+    description: "Mart model for daily meter consumption analysis"
+    columns:
+      - name: meter_id
+        description: "Identifier for the smart meter"
+        data_tests:
+          - not_null
+      - name: reading_date
+        description: "Date of the smart meter reading"
+        data_tests:
+          - not_null
+      - name: daily_kwh_total
+        description: "Total energy consumption in kilowatt-hours for the day"
+        data_tests:
+          - not_null:
+              severity: warn
+          - column_equals_sum:
+              column_name: daily_kwh_total
+              column_name_2: daily_kwh_peak
+              column_name_3: daily_kwh_off_peak
+              severity: warn
+      - name: daily_kwh_peak
+        description: "Energy consumption in kilowatt-hours during peak hours"
+        data_tests:
+          - not_null
+      - name: daily_kwh_off_peak
+        description: "Energy consumption in kilowatt-hours during off-peak hours"
+        data_tests:
+          - not_null
+      - name: billable_kwh_total
+        description: "Billable energy consumption in kilowatt-hours for the day after quality checks"
+        data_tests:
+          - not_null
+          - column_equals_sum:
+              column_name: billable_kwh_total
+              column_name_2: billable_kwh_peak
+              column_name_3: billable_kwh_off_peak
+              severity: warn
+      - name: billable_kwh_peak
+        description: "Billable energy consumption in kilowatt-hours during peak hours after quality checks"
+        data_tests:
+          - not_null
+      - name: billable_kwh_off_peak
+        description: "Billable energy consumption in kilowatt-hours during off-peak hours after quality checks"
+        data_tests:
+          - not_null
+      - name: num_intervals
+        description: "Number of intervals recorded for the day"
+        data_tests:
+          - not_null
+          - equal_or_greater_than:
+              column_name_2: num_billable_intervals
+      - name: num_billable_intervals
+        description: "Number of billable intervals for the day" 
+        data_tests:
+          - not_null
+      - name: num_non_billable_intervals
+        description: "Number of non-billable intervals for the day" 
+        data_tests:
+          - not_null
+      - name: total_quality_issues
+        description: "Total quality issues identified for the day"
+        data_tests:
+          - not_null
+
+  - name: mart_meter_quality_summary
+    description: "Gives the overview of quality issues per meter and a health score to identify problematic meters"
+    columns:
+      - name: meter_id
+        description: "Identifier for the smart meter"
+        data_tests:
+          - not_null
+      - name: total_readings
+        description: "Total number of readings for the meter"
+        data_tests:
+          - not_null
+      - name: estimated_count
+        description: "Count of readings that were estimated"
+        data_tests:
+          - not_null
+          - less_than_or_equal_to:
+              column_name_2: total_readings
+      - name: missing_consumption_count
+        description: "Count of readings with missing consumption values"
+        data_tests:
+          - not_null
+          - less_than_or_equal_to:
+              column_name_2: total_readings
+      - name: negative_consumption_count
+        description: "Count of readings with negative consumption values"
+        data_tests:
+          - not_null
+          - less_than_or_equal_to:
+              column_name_2: total_readings
+      - name: out_of_range_date_count
+        description: "Count of readings with dates out of expected range"
+        data_tests:
+          - not_null
+          - less_than_or_equal_to:
+              column_name_2: total_readings
+      - name: exact_duplicate_count
+        description: "Total duplicate records with matching meter identifier, timestamp, and consumption value"  
+        data_tests:
+          - not_null
+          - less_than_or_equal_to:
+              column_name_2: total_readings
+      - name: conflicting_duplicate_count
+        description: "Total duplicate records with matching meter identifier, timestamp, but different consumption value"  
+        data_tests:
+          - not_null
+          - less_than_or_equal_to:
+              column_name_2: total_readings
+      - name: gap_gt_15min_count
+        description: "Count of readings with timegaps greater than 15 mins compared to previous reading"  
+        data_tests:
+          - not_null
+          - less_than_or_equal_to:
+              column_name_2: total_readings
+      - name: gap_gt_60min_count
+        description: "Count of readings with timegaps greater than 60 mins compared to previous reading"  
+        data_tests:
+          - not_null
+          - less_than_or_equal_to:
+              column_name_2: total_readings
+      - name: extreme_spike_count
+        description: "Count of readings greater than threshold values for the specific meters"  
+        data_tests:
+          - not_null
+          - less_than_or_equal_to:
+              column_name_2: total_readings
+      - name: readings_with_any_issue
+        description: "Count of readings with any sort of issue"  
+        data_tests:
+          - not_null
+          - less_than_or_equal_to:
+              column_name_2: total_readings
+      - name: meter_health_score
+        description: "Gives a health score for a meter based on total readings and readings with quality issue"  
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+    

@@ -1,0 +1,110 @@
+version: 1
+
+models:
+  - name: int_smart_meter_readings_quality
+    description: "Intermediate model for smart meter readings quality checks"
+    columns:
+      - name: reading_id
+        description: "Unique identifier for each reading"
+        data_tests:
+          - not_null
+          - unique
+      - name: meter_id
+        description: "Identifier for the smart meter"
+        data_tests:
+          - not_null
+      - name: reading_timestamp
+        description: "Timestamp of the smart meter reading"
+        data_tests:
+          - not_null
+      - name: reading_date
+        description: "Date of the smart meter reading"
+        data_tests:
+          - not_null
+      - name: consumption_kwh
+        description: "Energy consumption in kilowatt-hours"
+        data_tests:
+          - not_null:
+              severity: warn
+          - dbt_utils.accepted_range:
+              min_value: -100
+              max_value: 100
+              severity: warn
+      - name: voltage
+        description: "Voltage reading from the smart meter"
+        data_tests:
+          - not_null:
+              severity: warn
+      - name: reading_type
+        description: "Type of reading (e.g., actual, estimated)"
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['actual', 'estimated']
+      - name: region
+        description: "Geographical region of the smart meter"
+        data_tests:
+          - not_null
+      - name: is_estimated
+        description: "Flag indicating if the reading is estimated"
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: is_negative_consumption
+        description: "Flag indicating if the consumption is negative"
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: is_out_of_expected_date_range
+        description: "Flag indicating if the reading date is out of expected range"
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: is_missing_consumption
+        description: "Flag indicating if the consumption value is missing"  
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: is_exact_duplicate
+        description: "Flag indicating if the reading is an exact duplicate meaning same meter id and timestamp with same consumption"
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: is_conflicting_duplicate
+        description: "Flag indicating if the reading is a conflicting duplicate meaning same meter id and timestamp with different consumption"
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: gap_minutes
+        description: "Gap in minutes from the previous reading for the same meter"
+        data_tests: # not null check not used as first reading will have null gap
+          - dbt_utils.accepted_range:
+              min_value: 15
+              max_value: 60
+              severity: warn
+      - name: has_gap_gt_60min
+        description: "Flag indicating if there is a gap greater than 60 minutes"
+        data_tests:
+          - accepted_values:
+              values: [true, false]
+      - name: p99_consumption_kwh
+        description: "99th percentile of consumption for the meter calculated to identify extreme spikes (not null will not work as some meters only has estimated readings)"
+      - name: is_extreme_spike
+        description: "Flag indicating if the consumption is an extreme spike. Logic - if consumption > p99_consumption_kwh * 1.5"
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: has_any_quality_issue
+        description: "Flag indicating if the reading has any quality issue"
+        data_tests:
+          - accepted_values:
+              values: [true, false]
+      - name: quality_issue_count
+        description: "Count of quality issues identified for the reading to identify the severity of issues"
