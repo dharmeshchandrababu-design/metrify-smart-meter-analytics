@@ -27,7 +27,7 @@ Staging models are intentionally lightweight and do not apply business logic.
   - gaps between consecutive readings
   - exact duplicates (same meter, timestamp, consumption)
   - conflicting duplicates (same meter and timestamp, different values)
-  - extreme consumption spikes using meter-specific thresholds (identified using )
+  - extreme consumption spikes using meter-specific thresholds (identified using 99th percentile approach - explained in later stages )
 - Consolidation of row-level quality indicators and issue counts
 
 These models make data quality issues explicit and auditable.
